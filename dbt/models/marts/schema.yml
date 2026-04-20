@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: leads_enriched
+    description: >
+      Enriched lead table with computed engagement score and lead temperature.
+      Consumed by SageMaker batch transform as the inference input.
+    tags: ["leads", "mart", "sagemaker-input"]
+    columns:
+      - name: lead_id
+        tests: [unique, not_null]
+      - name: email
+        tests: [not_null]
+      - name: engagement_score
+        description: "Weighted sum of behavioral engagement signals"
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+      - name: lead_temperature
+        tests:
+          - accepted_values:
+              values: ["hot", "warm", "cold"]
+      - name: days_since_created
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 3650

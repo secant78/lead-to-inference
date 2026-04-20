@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: airflow
+  namespace: argocd
+  # Cascade delete: removing this Application also removes all Airflow resources
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://airflow.apache.org
+    chart: airflow
+    targetRevision: "1.13.1"
+    helm:
+      releaseName: airflow
+      valueFiles:
+        - $values/helm/airflow/values.yaml
+      parameters:
+        # IRSA ARN is injected at deploy time from Terraform output
+        - name: serviceAccount.annotations.eks\.amazonaws\.com/role-arn
+          value: "REPLACE_WITH_TERRAFORM_OUTPUT_airflow_irsa_arn"
+
+  # Secondary source: our own repo for values overrides
+  sources:
+    - repoURL: https://github.com/secant78/lead-to-inference.git
+      targetRevision: main
+      ref: values
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: airflow
+
+  syncPolicy:
+    automated:
+      prune:    true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration:    5s
+        maxDuration: 3m
+        factor:      2

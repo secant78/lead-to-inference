@@ -1,0 +1,32 @@
+name: leads_pipeline
+version: "1.0.0"
+config-version: 2
+
+profile: leads_pipeline
+
+model-paths:  ["models"]
+test-paths:   ["tests"]
+macro-paths:  ["macros"]
+seed-paths:   ["seeds"]
+
+target-path:  "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  leads_pipeline:
+    staging:
+      +materialized: view
+      +tags: ["leads", "staging"]
+      +schema: staging
+    marts:
+      +materialized: table
+      +tags: ["leads", "mart"]
+      +schema: marts
+      +post-hook:
+        - "GRANT SELECT ON {{ this }} TO ROLE REPORTER"
+
+vars:
+  # Overridable at runtime via DbtOperator(vars={...})
+  min_lead_score:       0.0
+  max_null_pct:         0.05
+  lookback_days:        30

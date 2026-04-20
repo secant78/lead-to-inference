@@ -1,0 +1,57 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: lead-to-inference
+  namespace: argocd
+spec:
+  description: Lead-to-Inference ML platform
+  sourceRepos:
+    - https://github.com/secant78/lead-to-inference.git
+    - https://airflow.apache.org
+    - https://argoproj.github.io/argo-helm
+  destinations:
+    - namespace: airflow
+      server: https://kubernetes.default.svc
+    - namespace: argocd
+      server: https://kubernetes.default.svc
+    - namespace: monitoring
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+# ApplicationSet: one Application per environment (staging, prod)
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: lead-to-inference-envs
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - env: staging
+            revision: develop
+          - env: prod
+            revision: main
+  template:
+    metadata:
+      name: "lead-to-inference-{{env}}"
+    spec:
+      project: lead-to-inference
+      source:
+        repoURL: https://github.com/secant78/lead-to-inference.git
+        targetRevision: "{{revision}}"
+        path: argo-cd
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "airflow-{{env}}"
+      syncPolicy:
+        automated:
+          prune:    true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

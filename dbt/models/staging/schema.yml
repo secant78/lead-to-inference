@@ -1,0 +1,40 @@
+version: 2
+
+sources:
+  - name: raw
+    database: LEADS_DB
+    schema: RAW
+    tables:
+      - name: leads
+        description: "Raw leads loaded from S3 via Airflow COPY INTO"
+        loaded_at_field: updated_at
+        freshness:
+          warn_after:  { count: 24, period: hour }
+          error_after: { count: 48, period: hour }
+
+models:
+  - name: stg_leads
+    description: "Cleaned and type-cast staging view over raw leads"
+    columns:
+      - name: lead_id
+        description: "Primary key — unique per lead"
+        tests:
+          - unique
+          - not_null
+      - name: email
+        description: "Lead email address (lowercased)"
+        tests:
+          - not_null
+          - unique
+      - name: created_at
+        tests:
+          - not_null
+      - name: page_views
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+      - name: email_opens
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0

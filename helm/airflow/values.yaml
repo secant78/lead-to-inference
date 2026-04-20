@@ -1,0 +1,108 @@
+# Apache Airflow community Helm chart values
+# https://airflow.apache.org/docs/helm-chart/stable/index.html
+
+# ── Core config ───────────────────────────────────────────────────────────────
+airflowVersion: "2.9.1"
+defaultAirflowTag: "2.9.1"
+
+executor: KubernetesExecutor   # each task = isolated pod; no shared state
+
+# ── Image ─────────────────────────────────────────────────────────────────────
+images:
+  airflow:
+    repository: <YOUR_ECR_ACCOUNT>.dkr.ecr.us-east-1.amazonaws.com/airflow-custom
+    tag: "2.9.1"
+    pullPolicy: IfNotPresent
+
+# ── Git-sync: DAGs pulled from repo via Argo CD (see argo-cd/airflow-app.yaml)
+dags:
+  gitSync:
+    enabled: true
+    repo: https://github.com/secant78/lead-to-inference.git
+    branch: main
+    subPath: dags
+    period: 60s
+    credentialsSecret: airflow-git-credentials
+
+# ── Secrets Backend: AWS Secrets Manager ─────────────────────────────────────
+config:
+  secrets:
+    backend: "airflow.providers.amazon.aws.secrets.secrets_manager.SecretsManagerBackend"
+    backend_kwargs: >-
+      {"connections_prefix": "lead-to-inference/airflow/connections",
+       "variables_prefix":   "lead-to-inference/airflow/variables",
+       "full_url_mode":      false}
+  core:
+    load_examples: false
+    parallelism: 32
+  scheduler:
+    min_file_process_interval: 30
+  logging:
+    remote_logging: true
+    remote_log_conn_id: aws_default
+    remote_base_log_folder: s3://lead-to-inference-data/airflow-logs
+    encrypt_s3_logs: true
+
+# ── Service account annotated with IRSA ARN (injected at deploy time) ─────────
+serviceAccount:
+  create: true
+  name: airflow-worker
+  annotations:
+    eks.amazonaws.com/role-arn: "${AIRFLOW_IRSA_ARN}"
+
+# ── Webserver ─────────────────────────────────────────────────────────────────
+webserver:
+  replicas: 2
+  resources:
+    requests: { cpu: "500m", memory: "1Gi" }
+    limits:   { cpu: "1",    memory: "2Gi" }
+  service:
+    type: ClusterIP   # exposed through an Ingress or port-forward
+
+# ── Scheduler ─────────────────────────────────────────────────────────────────
+scheduler:
+  replicas: 2
+  resources:
+    requests: { cpu: "1", memory: "2Gi" }
+    limits:   { cpu: "2", memory: "4Gi" }
+
+# ── KubernetesExecutor pod template ──────────────────────────────────────────
+workers:
+  resources:
+    requests: { cpu: "500m", memory: "1Gi" }
+    limits:   { cpu: "2",    memory: "4Gi" }
+
+# ── PostgreSQL metadata DB (external RDS recommended for production) ──────────
+postgresql:
+  enabled: false   # use external RDS
+
+data:
+  metadataConnection:
+    protocol: postgresql
+    host:     "${METADATA_DB_HOST}"
+    port:     5432
+    db:       airflow
+    user:     airflow
+    # Password injected via Secrets Manager backend at runtime
+    secretName: airflow-metadata-db
+
+# ── Fernet key from Secrets Manager ──────────────────────────────────────────
+fernetKeySecretName: airflow-fernet-key
+
+# ── Extra pip packages installed into custom image ────────────────────────────
+_airflowAdditionalPipInstallRequirements: >-
+  apache-airflow-providers-amazon==8.20.0
+  apache-airflow-providers-snowflake==5.3.1
+  dbt-snowflake==1.8.1
+  apprise==1.8.0
+  boto3>=1.34
+
+# ── Monitoring ────────────────────────────────────────────────────────────────
+statsd:
+  enabled: true
+
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    interval: 30s

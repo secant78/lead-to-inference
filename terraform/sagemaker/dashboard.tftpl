@@ -1,0 +1,57 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "properties": {
+        "title": "SageMaker Endpoint — Invocation Latency (p50 / p99)",
+        "region": "${region}",
+        "metrics": [
+          ["AWS/SageMaker", "ModelLatency", "EndpointName", "${endpoint_name}", "VariantName", "primary", {"stat": "p50", "label": "p50"}],
+          ["AWS/SageMaker", "ModelLatency", "EndpointName", "${endpoint_name}", "VariantName", "primary", {"stat": "p99", "label": "p99", "color": "#d62728"}]
+        ],
+        "period": 60,
+        "view": "timeSeries",
+        "yAxis": {"left": {"label": "ms"}}
+      }
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "title": "SageMaker Endpoint — Invocations & 5XX Errors",
+        "region": "${region}",
+        "metrics": [
+          ["AWS/SageMaker", "Invocations",      "EndpointName", "${endpoint_name}", "VariantName", "primary", {"stat": "Sum", "label": "Invocations"}],
+          ["AWS/SageMaker", "Invocation5XXErrors","EndpointName","${endpoint_name}", "VariantName", "primary", {"stat": "Sum", "label": "5XX Errors", "color": "#d62728"}]
+        ],
+        "period": 60,
+        "view": "timeSeries"
+      }
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "title": "Airflow Task Success Rate",
+        "region": "${region}",
+        "metrics": [
+          ["LeadToInference/Airflow", "TaskSuccesses", {"stat": "Sum", "label": "Successes", "color": "#2ca02c"}],
+          ["LeadToInference/Airflow", "TaskFailures",  {"stat": "Sum", "label": "Failures",  "color": "#d62728"}]
+        ],
+        "period": 300,
+        "view": "timeSeries"
+      }
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "title": "dbt Run Duration (seconds)",
+        "region": "${region}",
+        "metrics": [
+          ["LeadToInference/Airflow", "DbtRunDurationSeconds", {"stat": "Average", "label": "avg"}],
+          ["LeadToInference/Airflow", "DbtRunDurationSeconds", {"stat": "Maximum", "label": "max", "color": "#ff7f0e"}]
+        ],
+        "period": 300,
+        "view": "timeSeries"
+      }
+    }
+  ]
+}
